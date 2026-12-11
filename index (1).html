@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Maestro Print - Cotizador Pro</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.294.0/dist/umd/lucide.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -100,6 +100,7 @@
         // 1) Pega aquí la URL de tu Google Apps Script (termina en /exec)
         const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxAx82mTmAUvrT_g2437BZM6MhnKHeAYxJMJykWu5f1UCLb_8DFzNyAANyKTyh93H_V/exec';
         let adminUser = '', adminPass = '';
+        let isAdmin = false;
 
         const products = [
             {
@@ -155,12 +156,14 @@
             }
         ];
 
+        function safeIcons() { try { if (window.lucide) lucide.createIcons(); } catch (e) {} }
         const DEFAULTS = JSON.parse(JSON.stringify(products));
 
         // ---------- Mínimas guardadas ----------
         function applyData(saved) {
             if (saved && Array.isArray(saved.products)) {
                 const ok = saved.products.filter(p => p && p.id && Array.isArray(p.escalas) && p.escalas.length);
+                if (!ok.length) return;
                 products.length = 0;
                 ok.forEach(p => products.push(p));
                 return;
@@ -467,7 +470,7 @@
                 `;
                 grid.appendChild(card);
             });
-            lucide.createIcons();
+            safeIcons();
         }
 
         function calculate(id) {
@@ -511,7 +514,7 @@
         loadMinimos();
         renderMinimos();
         renderProducts();
-        lucide.createIcons();
+        safeIcons();
         fetchRemote();
     </script>
 </body>
