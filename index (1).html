@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
-                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v2.7</p>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v2.9</p>
                 </div>
             </div>
 
@@ -80,13 +80,14 @@
             <input type="text" id="nuevoNombre" placeholder="Nombre (ej. VINILO DE CORTE)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
             <input type="text" id="nuevoCat" list="catList" placeholder="Categoría (ej. Impresión Digital)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
             <datalist id="catList"></datalist>
+            <datalist id="unidadList"><option value="minutos"><option value="horas"><option value="hojas"><option value="piezas"><option value="unidades"></datalist>
             <select id="nuevoTipo" onchange="onTipoChange()" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none bg-white">
                 <option value="area">Por metro cuadrado (ancho x alto)</option>
-                <option value="unidades">Por unidades (hojas, piezas...)</option>
+                <option value="unidades">Por cantidad o tiempo (minutos, horas, hojas, piezas...)</option>
             </select>
-            <input type="text" id="nuevoUnidad" placeholder="Unidad (ej. hojas, piezas)" class="hidden w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
-            <input type="number" id="nuevoPrecio" placeholder="Precio inicial (por m² o por unidad)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
-            <input type="number" id="nuevoMinimo" placeholder="Precio mínimo (opcional)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="nuevoUnidad" list="unidadList" placeholder="¿Se cobra por qué? (ej. minutos, horas, hojas)" class="hidden w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="number" id="nuevoPrecio" placeholder="Precio inicial" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="number" id="nuevoMinimo" placeholder="Cobro mínimo (opcional)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
             <p id="nuevoError" class="hidden text-xs text-red-500 font-bold">Escribe el nombre y un precio mayor a 0.</p>
             <p class="text-[11px] text-slate-400">Después podrás agregar más escalas de precio en la tarjeta.</p>
             <div class="flex gap-2 pt-1">
@@ -260,7 +261,7 @@
         function onTipoChange() {
             const area = gv('nuevoTipo') === 'area';
             document.getElementById('nuevoUnidad').classList.toggle('hidden', area);
-            document.getElementById('nuevoMinimo').classList.toggle('hidden', !area);
+            document.getElementById('nuevoPrecio').placeholder = area ? 'Precio por m²' : 'Precio por cada unidad (ej. por minuto)';
         }
         function openNew() {
             if (!isAdmin) return;
@@ -286,7 +287,8 @@
                 unidad: tipo === 'area' ? 'm' : (gv('nuevoUnidad').trim() || 'unidades'),
                 escalas: [{ r: 1, p: precio, l: tipo === 'area' ? '1 mt' : '1 en adelante' }]
             };
-            if (tipo === 'area') { const m = parseFloat(gv('nuevoMinimo')); p.minimo = m > 0 ? m : precio; }
+            const m = parseFloat(gv('nuevoMinimo'));
+            if (m > 0) p.minimo = m; else if (tipo === 'area') p.minimo = precio;
             products.push(p);
             saveMinimos(); closeNew(); renderMinimos(); rerender();
         }
@@ -428,7 +430,7 @@
                     inputHtml = `
                         <div class="col-span-2 space-y-1">
                             <label class="text-[9px] text-slate-500 uppercase font-bold ml-1">Cant. ${p.unidad}</label>
-                            <input type="number" oninput="calculate(${p.id})" id="qty-${p.id}" placeholder="0"
+                            <input type="number" step="any" oninput="calculate(${p.id})" id="qty-${p.id}" placeholder="0"
                                 class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-lg font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
                         </div>`;
                 } else {
@@ -479,9 +481,11 @@
             let total = 0, summaryText = "", isMin = false;
 
             if (item.tipo === 'unidades') {
-                const qty = parseInt(document.getElementById(`qty-${id}`).value) || 0;
+                const qty = parseFloat(document.getElementById(`qty-${id}`).value) || 0;
                 const escala = [...item.escalas].sort((a,b) => b.r - a.r).find(e => qty >= e.r) || item.escalas[0];
-                total = qty * escala.p;
+                const subtotal = qty * escala.p;
+                if (qty > 0 && item.minimo > 0 && subtotal < item.minimo) { total = item.minimo; isMin = true; }
+                else total = subtotal;
                 summaryText = `${qty} ${item.unidad}`;
             } else if (item.tipo === 'dtf') {
                 const w = parseFloat(document.getElementById(`width-${id}`).value) || 0;
