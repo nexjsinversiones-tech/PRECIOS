@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maestro Print - Cotizador Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen pb-12">
+
+    <!-- HEADER -->
+    <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200 px-4 py-4 mb-6">
+        <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 p-2 rounded-xl text-white">
+                    <i data-lucide="printer" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v2.7</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 w-full md:w-auto">
+                <div class="relative flex-1 md:w-72">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4"></i>
+                    <input type="text" id="searchInput" placeholder="Buscar producto..."
+                        class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm">
+                </div>
+                <button id="adminBtn" onclick="toggleAdmin()" class="flex items-center gap-2 px-4 py-2 rounded-2xl text-sm font-bold bg-slate-900 text-white hover:bg-slate-700 transition">
+                    <i data-lucide="lock" class="w-4 h-4"></i><span id="adminBtnText">Admin</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- PANEL DE MÍNIMAS -->
+    <section class="max-w-6xl mx-auto px-4 mb-6">
+        <div class="bg-white rounded-[2rem] border border-slate-200 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold uppercase tracking-widest text-slate-700">Precios mínimos</h2>
+                <div class="flex items-center gap-2">
+                    <button id="newBtn" onclick="openNew()" class="hidden text-[10px] font-black uppercase px-3 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500">+ Nuevo producto</button>
+                    <button id="resetBtn" onclick="resetAll()" class="hidden text-[10px] font-black uppercase px-3 py-1 rounded-lg bg-red-100 text-red-600 hover:bg-red-200">Restablecer precios originales</button>
+                    <span id="syncStatus" class="text-[10px] font-bold text-slate-400"></span>
+                    <span id="modeBadge" class="text-[10px] font-black uppercase px-3 py-1 rounded-lg bg-slate-100 text-slate-500">Modo vendedor</span>
+                </div>
+            </div>
+            <div id="minGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+    </section>
+
+    <!-- GRID DE PRODUCTOS -->
+    <main class="max-w-6xl mx-auto px-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="productsGrid"></main>
+
+    <!-- MODAL PIN -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-xs">
+            <h3 class="font-extrabold text-lg mb-1">Acceso administrador</h3>
+            <p class="text-xs text-slate-500 mb-4">Ingresa tu usuario y contraseña para modificar precios.</p>
+            <input type="text" id="userInput" placeholder="Usuario" autocomplete="username" class="w-full border border-slate-300 rounded-xl px-4 py-2 mb-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="password" id="passInput" placeholder="Contraseña" autocomplete="current-password" class="w-full border border-slate-300 rounded-xl px-4 py-2 mb-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <p id="pinError" class="hidden text-xs text-red-500 font-bold mb-2"></p>
+            <div class="flex gap-2">
+                <button onclick="closePin()" class="flex-1 py-2 rounded-xl bg-slate-100 font-bold text-sm">Cancelar</button>
+                <button onclick="checkPin()" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm">Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NUEVO PRODUCTO -->
+    <div id="newModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-sm space-y-2">
+            <h3 class="font-extrabold text-lg">Nuevo producto</h3>
+            <input type="text" id="nuevoNombre" placeholder="Nombre (ej. VINILO DE CORTE)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="nuevoCat" list="catList" placeholder="Categoría (ej. Impresión Digital)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <datalist id="catList"></datalist>
+            <select id="nuevoTipo" onchange="onTipoChange()" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none bg-white">
+                <option value="area">Por metro cuadrado (ancho x alto)</option>
+                <option value="unidades">Por unidades (hojas, piezas...)</option>
+            </select>
+            <input type="text" id="nuevoUnidad" placeholder="Unidad (ej. hojas, piezas)" class="hidden w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="number" id="nuevoPrecio" placeholder="Precio inicial (por m² o por unidad)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="number" id="nuevoMinimo" placeholder="Precio mínimo (opcional)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <p id="nuevoError" class="hidden text-xs text-red-500 font-bold">Escribe el nombre y un precio mayor a 0.</p>
+            <p class="text-[11px] text-slate-400">Después podrás agregar más escalas de precio en la tarjeta.</p>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeNew()" class="flex-1 py-2 rounded-xl bg-slate-100 font-bold text-sm">Cancelar</button>
+                <button onclick="createProduct()" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white font-bold text-sm">Crear</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1) Pega aquí la URL de tu Google Apps Script (termina en /exec)
+        const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxAx82mTmAUvrT_g2437BZM6MhnKHeAYxJMJykWu5f1UCLb_8DFzNyAANyKTyh93H_V/exec';
+        let adminUser = '', adminPass = '';
+        let isAdmin = false;
+
+        const products = [
+            {
+                id: 1, categoria: 'Impresión Digital', producto: 'BANNER', tipo: 'area', unidad: 'm', minimo: 30000,
+                escalas: [
+                    { r: 1, p: 50000, l: '1 mt' },
+                    { r: 2, p: 40000, l: '2 mt' },
+                    { r: 3, p: 35000, l: '3 mt' },
+                    { r: 4, p: 30000, l: '4 a 10 mt' },
+                    { r: 11, p: 25000, l: '11 a 15 mt' },
+                    { r: 16, p: 23000, l: '16 a 20 mt' }
+                ]
+            },
+            {
+                id: 2, categoria: 'Impresión Digital', producto: 'ADHESIVO PLASTIFICADO', tipo: 'area', unidad: 'm', minimo: 38000,
+                escalas: [
+                    { r: 1, p: 65000, l: '1 mt' },
+                    { r: 2, p: 60000, l: '2 a 10 mt' },
+                    { r: 11, p: 50000, l: '11 a 20 mt' },
+                    { r: 21, p: 45000, l: '21 a 30 mt' }
+                ]
+            },
+            {
+                id: 6, categoria: 'Impresión Digital', producto: 'ADHESIVO SIN PLASTIFICAR', tipo: 'area', unidad: 'm', minimo: 35000,
+                escalas: [
+                    { r: 1, p: 60000, l: '1 mt' },
+                    { r: 2, p: 55000, l: '2 a 10 mt' },
+                    { r: 11, p: 35000, l: '11 a 20 mt' }
+                ]
+            },
+            {
+                id: 5, categoria: 'Impresión Especial', producto: 'DTF TEXTIL', tipo: 'dtf', unidad: 'cm',
+                baseAncho: 58, baseAlto: 100, basePrecio: 60000, minimo: 8000,
+                escalas: [{ r: 1, p: 60000, l: 'Metro lineal (58x100cm)' }]
+            },
+            {
+                id: 4, categoria: 'Impresión Láser', producto: 'PROPALCOTE 300 GRM', tipo: 'unidades', unidad: 'hojas',
+                escalas: [
+                    { r: 1, p: 3500, l: '1 a 5 hojas' },
+                    { r: 6, p: 3200, l: '6 a 10 hojas' },
+                    { r: 11, p: 3000, l: '11 a 20 hojas' },
+                    { r: 21, p: 2500, l: '21 en adelante' }
+                ]
+            },
+            {
+                id: 3, categoria: 'Impresión Láser', producto: 'PROPALCOTE 150 GRM', tipo: 'unidades', unidad: 'hojas',
+                escalas: [
+                    { r: 1, p: 2500, l: '1 a 5 hojas' },
+                    { r: 6, p: 2200, l: '6 a 10 hojas' },
+                    { r: 11, p: 2000, l: '11 a 20 hojas' },
+                    { r: 21, p: 1800, l: '21 en adelante' }
+                ]
+            }
+        ];
+
+        const DEFAULTS = JSON.parse(JSON.stringify(products));
+
+        // ---------- Mínimas guardadas ----------
+        function applyData(saved) {
+            if (saved && Array.isArray(saved.products)) {
+                const ok = saved.products.filter(p => p && p.id && Array.isArray(p.escalas) && p.escalas.length);
+                if (!ok.length) return;
+                products.length = 0;
+                ok.forEach(p => products.push(p));
+                return;
+            }
+            // formato antiguo (por id)
+            products.forEach(p => {
+                const d = saved && saved[p.id];
+                if (!d) return;
+                if (d.producto) p.producto = d.producto;
+                if (p.minimo !== undefined && d.minimo > 0) p.minimo = d.minimo;
+                if (d.basePrecio > 0) p.basePrecio = d.basePrecio;
+                if (Array.isArray(d.escalas) && d.escalas.length) p.escalas = d.escalas;
+            });
+        }
+        function buildData() { return { v: 2, products: JSON.parse(JSON.stringify(products)) }; }
+        function loadMinimos() {
+            try { applyData(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')); } catch (e) {}
+        }
+        function saveMinimos() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildData())); } catch (e) {}
+            queuePush();
+        }
+
+        // ---------- Google Sheets ----------
+        let pushTimer;
+        const setStatus = t => { document.getElementById('syncStatus').innerText = t; };
+        const post = body => fetch(SHEETS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(body)
+        }).then(r => r.json());
+
+        function queuePush() {
+            if (!SHEETS_URL || !isAdmin) return;
+            setStatus('Guardando…');
+            clearTimeout(pushTimer);
+            pushTimer = setTimeout(() => {
+                post({ action: 'save', user: adminUser, pass: adminPass, data: buildData() })
+                    .then(r => setStatus(r.ok ? 'Guardado en Google Sheets ✓' : 'Error: ' + r.error))
+                    .catch(() => setStatus('Sin conexión: no se guardó'));
+            }, 700);
+        }
+        function fetchRemote() {
+            if (!SHEETS_URL) return;
+            fetch(SHEETS_URL).then(r => r.json()).then(r => {
+                if (!r.ok || !r.data) return;
+                applyData(r.data);
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildData())); } catch (e) {}
+                renderMinimos();
+                rerender();
+            }).catch(() => {});
+        }
+        function resetAll() {
+            if (!isAdmin) return;
+            if (!confirm('¿Restablecer todos los precios a los valores originales del código?')) return;
+            products.length = 0;
+            DEFAULTS.forEach(d => products.push(JSON.parse(JSON.stringify(d))));
+            saveMinimos(); renderMinimos(); rerender();
+        }
+
+        // ---------- Edición admin (nombre y escalas) ----------
+        const rerender = () => renderProducts(document.getElementById('searchInput').value);
+        const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+        function titleHtml(p) {
+            if (!isAdmin) return `<h3 class="text-lg font-bold text-slate-800">${p.producto}</h3>`;
+            return `<div class="flex gap-2 items-center">
+                <input type="text" value="${esc(p.producto)}" onchange="editName(${p.id}, this.value)"
+                    class="flex-1 min-w-0 text-lg font-bold text-slate-800 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 outline-none">
+                <button onclick="delProduct(${p.id})" class="text-[10px] font-black text-red-500 uppercase">Eliminar</button>
+            </div>`;
+        }
+        function catHtml(p) {
+            if (!isAdmin) return `<span class="text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-lg bg-slate-100 text-slate-500 mb-2 inline-block">${p.categoria}</span>`;
+            return `<input type="text" value="${esc(p.categoria)}" onchange="editCat(${p.id}, this.value)"
+                class="w-full text-[10px] font-bold uppercase bg-amber-50 border border-amber-300 rounded-md px-2 py-1 mb-2 outline-none">`;
+        }
+        function editCat(id, v) {
+            const p = products.find(x => x.id === id);
+            if (!isAdmin || !v.trim()) { rerender(); return; }
+            p.categoria = v.trim();
+            saveMinimos();
+        }
+        function delProduct(id) {
+            if (!isAdmin) return;
+            const p = products.find(x => x.id === id);
+            if (!confirm('¿Eliminar "' + p.producto + '"? Esta acción cambia los precios de todos los vendedores.')) return;
+            products.splice(products.indexOf(p), 1);
+            saveMinimos(); renderMinimos(); rerender();
+        }
+
+        // ---------- Nuevo producto ----------
+        const gv = id => document.getElementById(id).value;
+        function onTipoChange() {
+            const area = gv('nuevoTipo') === 'area';
+            document.getElementById('nuevoUnidad').classList.toggle('hidden', area);
+            document.getElementById('nuevoMinimo').classList.toggle('hidden', !area);
+        }
+        function openNew() {
+            if (!isAdmin) return;
+            ['nuevoNombre', 'nuevoCat', 'nuevoUnidad', 'nuevoPrecio', 'nuevoMinimo'].forEach(i => document.getElementById(i).value = '');
+            document.getElementById('nuevoTipo').value = 'area';
+            document.getElementById('nuevoError').classList.add('hidden');
+            document.getElementById('catList').innerHTML = [...new Set(products.map(p => p.categoria))].map(c => `<option value="${esc(c)}">`).join('');
+            onTipoChange();
+            document.getElementById('newModal').classList.remove('hidden');
+        }
+        function closeNew() { document.getElementById('newModal').classList.add('hidden'); }
+        function createProduct() {
+            if (!isAdmin) return;
+            const nombre = gv('nuevoNombre').trim().toUpperCase();
+            const precio = parseFloat(gv('nuevoPrecio'));
+            if (!nombre || !(precio > 0)) { document.getElementById('nuevoError').classList.remove('hidden'); return; }
+            const tipo = gv('nuevoTipo');
+            const p = {
+                id: products.reduce((m, x) => Math.max(m, x.id), 0) + 1,
+                categoria: gv('nuevoCat').trim() || 'Otros',
+                producto: nombre,
+                tipo,
+                unidad: tipo === 'area' ? 'm' : (gv('nuevoUnidad').trim() || 'unidades'),
+                escalas: [{ r: 1, p: precio, l: tipo === 'area' ? '1 mt' : '1 en adelante' }]
+            };
+            if (tipo === 'area') { const m = parseFloat(gv('nuevoMinimo')); p.minimo = m > 0 ? m : precio; }
+            products.push(p);
+            saveMinimos(); closeNew(); renderMinimos(); rerender();
+        }
+
+        function scalesHtml(p) {
+            if (!isAdmin) {
+                return `<div class="space-y-1">${p.escalas.map(e => `
+                    <div class="flex justify-between text-[10px] font-bold py-1 border-b border-slate-50 text-slate-500">
+                        <span>${e.l}</span><span class="text-slate-800">$${e.p.toLocaleString()}</span>
+                    </div>`).join('')}</div>`;
+            }
+            const c = 'bg-amber-50 border border-amber-300 rounded-md px-1 py-1 text-[11px] font-bold outline-none min-w-0';
+            const fixed = p.tipo === 'dtf';
+            return `<div class="space-y-1">
+                <div class="flex gap-1 text-[8px] uppercase font-bold text-slate-400">
+                    <span class="flex-1">Texto</span><span class="w-12">Desde</span><span class="w-20">Precio</span><span class="w-5"></span>
+                </div>
+                ${p.escalas.map((e, i) => `
+                <div class="flex gap-1 items-center">
+                    <input type="text" value="${esc(e.l)}" onchange="editEsc(${p.id},${i},'l',this.value)" class="${c} flex-1">
+                    <input type="number" step="any" value="${e.r}" ${fixed ? 'disabled' : ''} onchange="editEsc(${p.id},${i},'r',this.value)" class="${c} w-12">
+                    <input type="number" value="${e.p}" onchange="editEsc(${p.id},${i},'p',this.value)" class="${c} w-20">
+                    ${fixed ? '<span class="w-5"></span>' : `<button onclick="delEsc(${p.id},${i})" class="w-5 text-red-500 font-black">✕</button>`}
+                </div>`).join('')}
+                ${fixed ? '' : `<button onclick="addEsc(${p.id})" class="text-[10px] font-black text-indigo-600 pt-1">+ Agregar escala</button>`}
+            </div>`;
+        }
+        function editName(id, v) {
+            const p = products.find(x => x.id === id);
+            if (!isAdmin || !v.trim()) { rerender(); return; }
+            p.producto = v.trim().toUpperCase();
+            saveMinimos(); renderMinimos();
+        }
+        function editEsc(id, i, f, v) {
+            const p = products.find(x => x.id === id);
+            if (!isAdmin) return;
+            const e = p.escalas[i];
+            if (f === 'l') { e.l = v; }
+            else {
+                const n = parseFloat(v);
+                if (v === '' || !(n >= 0)) { rerender(); return; }
+                e[f] = n;
+                if (f === 'p' && p.tipo === 'dtf') p.basePrecio = n;
+            }
+            saveMinimos(); calculate(id);
+        }
+        function addEsc(id) {
+            if (!isAdmin) return;
+            const p = products.find(x => x.id === id);
+            const last = p.escalas[p.escalas.length - 1];
+            p.escalas.push({ r: last.r + 1, p: last.p, l: 'Nueva escala' });
+            saveMinimos(); rerender();
+        }
+        function delEsc(id, i) {
+            const p = products.find(x => x.id === id);
+            if (!isAdmin || p.escalas.length <= 1) return;
+            p.escalas.splice(i, 1);
+            saveMinimos(); rerender();
+        }
+
+        function renderMinimos() {
+            const box = document.getElementById('minGrid');
+            box.innerHTML = products.filter(p => p.minimo !== undefined).map(p => `
+                <div class="border border-slate-200 rounded-2xl p-3">
+                    <label class="block text-[9px] font-bold uppercase text-slate-500 mb-1">${p.producto}</label>
+                    <div class="flex items-center gap-1">
+                        <span class="font-bold text-slate-400">$</span>
+                        <input type="number" id="min-${p.id}" value="${p.minimo}" ${isAdmin ? '' : 'disabled'}
+                            onchange="updateMin(${p.id}, this.value)"
+                            class="w-full font-extrabold text-slate-800 rounded-lg px-2 py-1 outline-none ${isAdmin ? 'bg-amber-50 border border-amber-300 focus:ring-2 focus:ring-amber-400' : 'bg-slate-50 border border-transparent cursor-not-allowed'}">
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateMin(id, value) {
+            const v = parseInt(value);
+            const p = products.find(x => x.id === id);
+            if (!isAdmin || !v || v < 0) { renderMinimos(); return; }
+            p.minimo = v;
+            saveMinimos();
+            calculate(id);
+        }
+
+        // ---------- Admin ----------
+        function toggleAdmin() {
+            if (isAdmin) { setAdmin(false); return; }
+            document.getElementById('userInput').value = '';
+            document.getElementById('passInput').value = '';
+            document.getElementById('pinError').classList.add('hidden');
+            document.getElementById('pinModal').classList.remove('hidden');
+            document.getElementById('userInput').focus();
+        }
+        function closePin() { document.getElementById('pinModal').classList.add('hidden'); }
+        async function checkPin() {
+            const user = gv('userInput').trim();
+            const pass = gv('passInput');
+            const err = document.getElementById('pinError');
+            const fail = m => { err.innerText = m; err.classList.remove('hidden'); };
+            if (!SHEETS_URL) return fail('Falta configurar la URL de Google Sheets');
+            if (!user || !pass) return fail('Escribe usuario y contraseña');
+            err.classList.add('hidden');
+            try {
+                const r = await post({ action: 'check', user, pass });
+                if (r.ok) { adminUser = user; adminPass = pass; closePin(); setAdmin(true); }
+                else fail(r.error || 'Usuario o contraseña incorrectos');
+            } catch (e) { fail('Sin conexión con Google Sheets'); }
+        }
+        function setAdmin(on) {
+            isAdmin = on;
+            document.getElementById('adminBtnText').innerText = on ? 'Salir de admin' : 'Admin';
+            const badge = document.getElementById('modeBadge');
+            badge.innerText = on ? 'Modo administrador' : 'Modo vendedor';
+            badge.className = 'text-[10px] font-black uppercase px-3 py-1 rounded-lg ' + (on ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500');
+            if (!on) { adminUser = ''; adminPass = ''; setStatus(''); }
+            document.getElementById('resetBtn').classList.toggle('hidden', !on);
+            document.getElementById('newBtn').classList.toggle('hidden', !on);
+            renderMinimos();
+            rerender();
+        }
+        document.getElementById('passInput').addEventListener('keydown', e => { if (e.key === 'Enter') checkPin(); });
+
+        // ---------- Productos ----------
+        function renderProducts(filter = '') {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = '';
+
+            const filtered = products.filter(p =>
+                p.producto.toLowerCase().includes(filter.toLowerCase()) ||
+                p.categoria.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            filtered.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-[2rem] shadow-sm border border-slate-200 overflow-hidden flex flex-col hover:shadow-lg transition-shadow";
+
+                let inputHtml = '';
+                if (p.tipo === 'unidades') {
+                    inputHtml = `
+                        <div class="col-span-2 space-y-1">
+                            <label class="text-[9px] text-slate-500 uppercase font-bold ml-1">Cant. ${p.unidad}</label>
+                            <input type="number" oninput="calculate(${p.id})" id="qty-${p.id}" placeholder="0"
+                                class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-lg font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        </div>`;
+                } else {
+                    const label = p.tipo === 'dtf' ? 'cm' : 'm';
+                    inputHtml = `
+                        <div class="space-y-1">
+                            <label class="text-[9px] text-slate-500 uppercase font-bold ml-1">Ancho (${label})</label>
+                            <input type="number" step="any" oninput="calculate(${p.id})" id="width-${p.id}" placeholder="0"
+                                class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-lg font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[9px] text-slate-500 uppercase font-bold ml-1">Alto (${label})</label>
+                            <input type="number" step="any" oninput="calculate(${p.id})" id="height-${p.id}" placeholder="0"
+                                class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-lg font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                        </div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="p-6 pb-2">
+                        ${catHtml(p)}
+                        ${titleHtml(p)}
+                    </div>
+                    <div class="px-6 py-2 flex-grow">
+                        ${scalesHtml(p)}
+                    </div>
+                    <div class="m-4 p-5 bg-slate-950 rounded-[1.5rem] text-white">
+                        <div class="grid grid-cols-2 gap-3 mb-4">${inputHtml}</div>
+                        <div class="pt-3 border-t border-slate-900">
+                            <div class="flex justify-between items-center mb-1">
+                                <span id="info-label-${p.id}" class="text-[9px] text-slate-500 uppercase font-bold">Resumen</span>
+                                <span id="minimo-badge-${p.id}" class="hidden text-[8px] bg-amber-500/20 text-amber-500 px-2 py-0.5 rounded-md font-black">MÍNIMO</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span id="summary-${p.id}" class="text-xs text-indigo-300 font-bold">0</span>
+                                <span id="total-${p.id}" class="text-2xl font-black text-emerald-400">$0</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function calculate(id) {
+            const item = products.find(p => p.id === id);
+            if (!document.getElementById(`total-${id}`)) return;
+            let total = 0, summaryText = "", isMin = false;
+
+            if (item.tipo === 'unidades') {
+                const qty = parseInt(document.getElementById(`qty-${id}`).value) || 0;
+                const escala = [...item.escalas].sort((a,b) => b.r - a.r).find(e => qty >= e.r) || item.escalas[0];
+                total = qty * escala.p;
+                summaryText = `${qty} ${item.unidad}`;
+            } else if (item.tipo === 'dtf') {
+                const w = parseFloat(document.getElementById(`width-${id}`).value) || 0;
+                const h = parseFloat(document.getElementById(`height-${id}`).value) || 0;
+                const areaCm2 = w * h;
+                const precioCm2 = item.basePrecio / (item.baseAncho * item.baseAlto);
+                const subtotal = areaCm2 * precioCm2;
+                if (subtotal > 0 && subtotal < item.minimo) { total = item.minimo; isMin = true; }
+                else total = subtotal;
+                summaryText = `${(areaCm2/10000).toFixed(3)} m²`;
+            } else if (item.tipo === 'area') {
+                const w = parseFloat(document.getElementById(`width-${id}`).value) || 0;
+                const h = parseFloat(document.getElementById(`height-${id}`).value) || 0;
+                const m2 = w * h;
+                const escala = [...item.escalas].sort((a,b) => b.r - a.r).find(e => m2 >= e.r) || item.escalas[0];
+                const subtotal = m2 * escala.p;
+                if (m2 > 0 && subtotal < item.minimo) { total = item.minimo; isMin = true; }
+                else total = subtotal;
+                summaryText = `${m2.toFixed(2)} m²`;
+            }
+
+            document.getElementById(`total-${id}`).innerText = `$${Math.round(total).toLocaleString('es-CO')}`;
+            document.getElementById(`summary-${id}`).innerText = summaryText;
+            document.getElementById(`minimo-badge-${id}`).classList.toggle('hidden', !isMin);
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => renderProducts(e.target.value));
+
+        // Inicio
+        loadMinimos();
+        renderMinimos();
+        renderProducts();
+        lucide.createIcons();
+        fetchRemote();
+    </script>
+</body>
+</html>
