@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
-                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.0</p>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.1</p>
                 </div>
             </div>
 
@@ -86,8 +86,8 @@
                 <option value="unidades">Por cantidad o tiempo (minutos, horas, hojas, piezas...)</option>
             </select>
             <input type="text" id="nuevoUnidad" list="unidadList" placeholder="¿Se cobra por qué? (ej. minutos, horas, hojas)" class="hidden w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
-            <input type="number" id="nuevoPrecio" placeholder="Precio inicial" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
-            <input type="number" id="nuevoMinimo" placeholder="Cobro mínimo (opcional)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" inputmode="numeric" oninput="moneyInput(this)" id="nuevoPrecio" placeholder="Precio inicial" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" inputmode="numeric" oninput="moneyInput(this)" id="nuevoMinimo" placeholder="Cobro mínimo (opcional)" class="w-full border border-slate-300 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
             <p id="nuevoError" class="hidden text-xs text-red-500 font-bold">Escribe el nombre y un precio mayor a 0.</p>
             <p class="text-[11px] text-slate-400">Después podrás agregar más escalas de precio en la tarjeta.</p>
             <div class="flex gap-2 pt-1">
@@ -157,6 +157,17 @@
             }
         ];
 
+        // ---------- Formato de dinero: 50.000 ----------
+        function fmt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+        function parseMoney(str) { return parseInt(String(str).replace(/\D/g, ''), 10) || 0; }
+        function moneyInput(el) {
+            const before = el.value.slice(0, el.selectionStart).replace(/\D/g, '').length;
+            const digits = el.value.replace(/\D/g, '');
+            el.value = digits ? fmt(parseInt(digits, 10)) : '';
+            let pos = 0, count = 0;
+            while (pos < el.value.length && count < before) { if (/\d/.test(el.value[pos])) count++; pos++; }
+            try { el.setSelectionRange(pos, pos); } catch (e) {}
+        }
         function safeIcons() { try { if (window.lucide) lucide.createIcons(); } catch (e) {} }
         const DEFAULTS = JSON.parse(JSON.stringify(products));
 
@@ -276,7 +287,7 @@
         function createProduct() {
             if (!isAdmin) return;
             const nombre = gv('nuevoNombre').trim().toUpperCase();
-            const precio = parseFloat(gv('nuevoPrecio'));
+            const precio = parseMoney(gv('nuevoPrecio'));
             if (!nombre || !(precio > 0)) { document.getElementById('nuevoError').classList.remove('hidden'); return; }
             const tipo = gv('nuevoTipo');
             const p = {
@@ -287,7 +298,7 @@
                 unidad: tipo === 'area' ? 'm' : (gv('nuevoUnidad').trim() || 'unidades'),
                 escalas: [{ r: 1, p: precio, l: tipo === 'area' ? '1 mt' : '1 en adelante' }]
             };
-            const m = parseFloat(gv('nuevoMinimo'));
+            const m = parseMoney(gv('nuevoMinimo'));
             if (m > 0) p.minimo = m; else if (tipo === 'area') p.minimo = precio;
             products.push(p);
             saveMinimos(); closeNew(); renderMinimos(); rerender();
@@ -297,20 +308,20 @@
             if (!isAdmin) {
                 return `<div class="space-y-1">${p.escalas.map(e => `
                     <div class="flex justify-between text-[10px] font-bold py-1 border-b border-slate-50 text-slate-500">
-                        <span>${e.l}</span><span class="text-slate-800">$${e.p.toLocaleString()}</span>
+                        <span>${e.l}</span><span class="text-slate-800">$${fmt(e.p)}</span>
                     </div>`).join('')}</div>`;
             }
             const c = 'bg-amber-50 border border-amber-300 rounded-md px-1 py-1 text-[11px] font-bold outline-none min-w-0';
             const fixed = p.tipo === 'dtf';
             return `<div class="space-y-1">
                 <div class="flex gap-1 text-[8px] uppercase font-bold text-slate-400">
-                    <span class="flex-1">Texto</span><span class="w-12">Desde</span><span class="w-20">Precio</span><span class="w-5"></span>
+                    <span class="flex-1">Texto</span><span class="w-12">Desde</span><span class="w-24">Precio</span><span class="w-5"></span>
                 </div>
                 ${p.escalas.map((e, i) => `
                 <div class="flex gap-1 items-center">
                     <input type="text" value="${esc(e.l)}" onchange="editEsc(${p.id},${i},'l',this.value)" class="${c} flex-1">
                     <input type="number" step="any" value="${e.r}" ${fixed ? 'disabled' : ''} onchange="editEsc(${p.id},${i},'r',this.value)" class="${c} w-12">
-                    <input type="number" value="${e.p}" onchange="editEsc(${p.id},${i},'p',this.value)" class="${c} w-20">
+                    <input type="text" inputmode="numeric" value="${fmt(e.p)}" oninput="moneyInput(this)" onchange="editEsc(${p.id},${i},'p',this.value)" class="${c} w-24">
                     ${fixed ? '<span class="w-5"></span>' : `<button onclick="delEsc(${p.id},${i})" class="w-5 text-red-500 font-black">✕</button>`}
                 </div>`).join('')}
                 ${fixed ? '' : `<button onclick="addEsc(${p.id})" class="text-[10px] font-black text-indigo-600 pt-1">+ Agregar escala</button>`}
@@ -328,7 +339,7 @@
             const e = p.escalas[i];
             if (f === 'l') { e.l = v; }
             else {
-                const n = parseFloat(v);
+                const n = f === 'p' ? parseMoney(v) : parseFloat(v);
                 if (v === '' || !(n >= 0)) { rerender(); return; }
                 e[f] = n;
                 if (f === 'p' && p.tipo === 'dtf') p.basePrecio = n;
@@ -356,8 +367,8 @@
                     <label class="block text-[9px] font-bold uppercase text-slate-500 mb-1">${p.producto}</label>
                     <div class="flex items-center gap-1">
                         <span class="font-bold text-slate-400">$</span>
-                        <input type="number" id="min-${p.id}" value="${p.minimo}" ${isAdmin ? '' : 'disabled'}
-                            onchange="updateMin(${p.id}, this.value)"
+                        <input type="text" inputmode="numeric" id="min-${p.id}" value="${fmt(p.minimo)}" ${isAdmin ? '' : 'disabled'}
+                            oninput="moneyInput(this)" onchange="updateMin(${p.id}, this.value)"
                             class="w-full font-extrabold text-slate-800 rounded-lg px-2 py-1 outline-none ${isAdmin ? 'bg-amber-50 border border-amber-300 focus:ring-2 focus:ring-amber-400' : 'bg-slate-50 border border-transparent cursor-not-allowed'}">
                     </div>
                 </div>
@@ -365,7 +376,7 @@
         }
 
         function updateMin(id, value) {
-            const v = parseInt(value);
+            const v = parseMoney(value);
             const p = products.find(x => x.id === id);
             if (!isAdmin || !v || v < 0) { renderMinimos(); return; }
             p.minimo = v;
@@ -507,7 +518,7 @@
                 summaryText = `${m2.toFixed(2)} m²`;
             }
 
-            document.getElementById(`total-${id}`).innerText = `$${Math.round(total).toLocaleString('es-CO')}`;
+            document.getElementById(`total-${id}`).innerText = `$${fmt(total)}`;
             document.getElementById(`summary-${id}`).innerText = summaryText;
             document.getElementById(`minimo-badge-${id}`).classList.toggle('hidden', !isMin);
         }
