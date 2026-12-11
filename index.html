@@ -100,7 +100,6 @@
         // 1) Pega aquí la URL de tu Google Apps Script (termina en /exec)
         const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxAx82mTmAUvrT_g2437BZM6MhnKHeAYxJMJykWu5f1UCLb_8DFzNyAANyKTyh93H_V/exec';
         let adminUser = '', adminPass = '';
-        let isAdmin = false;
 
         const products = [
             {
@@ -162,7 +161,6 @@
         function applyData(saved) {
             if (saved && Array.isArray(saved.products)) {
                 const ok = saved.products.filter(p => p && p.id && Array.isArray(p.escalas) && p.escalas.length);
-                if (!ok.length) return;
                 products.length = 0;
                 ok.forEach(p => products.push(p));
                 return;
