@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
-                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v2.9</p>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.0</p>
                 </div>
             </div>
 
@@ -63,8 +63,8 @@
         <div class="bg-white rounded-3xl p-6 w-full max-w-xs">
             <h3 class="font-extrabold text-lg mb-1">Acceso administrador</h3>
             <p class="text-xs text-slate-500 mb-4">Ingresa tu usuario y contraseña para modificar precios.</p>
-            <input type="text" id="userInput" placeholder="Usuario" autocomplete="username" class="w-full border border-slate-300 rounded-xl px-4 py-2 mb-2 outline-none focus:ring-2 focus:ring-indigo-500">
-            <input type="password" id="passInput" placeholder="Contraseña" autocomplete="current-password" class="w-full border border-slate-300 rounded-xl px-4 py-2 mb-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="text" id="userInput" placeholder="Usuario" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full border border-slate-300 rounded-xl px-4 py-2 mb-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            <input type="password" id="passInput" placeholder="Contraseña" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full border border-slate-300 rounded-xl px-4 py-2 mb-2 outline-none focus:ring-2 focus:ring-indigo-500">
             <p id="pinError" class="hidden text-xs text-red-500 font-bold mb-2"></p>
             <div class="flex gap-2">
                 <button onclick="closePin()" class="flex-1 py-2 rounded-xl bg-slate-100 font-bold text-sm">Cancelar</button>
@@ -99,7 +99,7 @@
 
     <script>
         // 1) Pega aquí la URL de tu Google Apps Script (termina en /exec)
-        const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxAx82mTmAUvrT_g2437BZM6MhnKHeAYxJMJykWu5f1UCLb_8DFzNyAANyKTyh93H_V/exec';
+        const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxX_BL6YoPb7IsRL9OauLtzkZnHFBPxQNtjG_rgsDPe6zHKehkl0Uc69r26frN0Dtkn/exec';
         let adminUser = '', adminPass = '';
         let isAdmin = false;
 
