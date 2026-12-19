@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
-                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.1</p>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.3</p>
                 </div>
             </div>
 
@@ -99,13 +99,13 @@
 
     <script>
         // 1) Pega aquí la URL de tu Google Apps Script (termina en /exec)
-        const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxX_BL6YoPb7IsRL9OauLtzkZnHFBPxQNtjG_rgsDPe6zHKehkl0Uc69r26frN0Dtkn/exec';
+        const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxAx82mTmAUvrT_g2437BZM6MhnKHeAYxJMJykWu5f1UCLb_8DFzNyAANyKTyh93H_V/exec';
         let adminUser = '', adminPass = '';
         let isAdmin = false;
 
         const products = [
             {
-                id: 1, categoria: 'Impresión Digital', producto: 'BANNER', tipo: 'area', unidad: 'm', minimo: 30000,
+                id: 1, categoria: 'Impresión Digital', producto: 'BANNER', tipo: 'area', unidad: 'm', minimo: 50000,
                 escalas: [
                     { r: 1, p: 50000, l: '1 mt' },
                     { r: 2, p: 40000, l: '2 mt' },
@@ -116,16 +116,16 @@
                 ]
             },
             {
-                id: 2, categoria: 'Impresión Digital', producto: 'ADHESIVO PLASTIFICADO', tipo: 'area', unidad: 'm', minimo: 38000,
+                id: 2, categoria: 'Impresión Digital', producto: 'ADHESIVO PLASTIFICADO', tipo: 'area', unidad: 'm', minimo: 60000,
                 escalas: [
                     { r: 1, p: 65000, l: '1 mt' },
-                    { r: 2, p: 60000, l: '2 a 10 mt' },
-                    { r: 11, p: 50000, l: '11 a 20 mt' },
-                    { r: 21, p: 45000, l: '21 a 30 mt' }
+                    { r: 2, p: 60000, l: '2 a 5 mt' },
+                    { r: 6, p: 55000, l: '6 a 10 mt' },
+                    { r: 11, p: 50000, l: '11 a 15 mt' }
                 ]
             },
             {
-                id: 6, categoria: 'Impresión Digital', producto: 'ADHESIVO SIN PLASTIFICAR', tipo: 'area', unidad: 'm', minimo: 35000,
+                id: 6, categoria: 'Impresión Digital', producto: 'ADHESIVO SIN PLASTIFICAR', tipo: 'area', unidad: 'm', minimo: 50000,
                 escalas: [
                     { r: 1, p: 60000, l: '1 mt' },
                     { r: 2, p: 55000, l: '2 a 10 mt' },
@@ -134,8 +134,8 @@
             },
             {
                 id: 5, categoria: 'Impresión Especial', producto: 'DTF TEXTIL', tipo: 'dtf', unidad: 'cm',
-                baseAncho: 58, baseAlto: 100, basePrecio: 60000, minimo: 8000,
-                escalas: [{ r: 1, p: 60000, l: 'Metro lineal (58x100cm)' }]
+                baseAncho: 58, baseAlto: 100, basePrecio: 60000, minimo: 20000,
+                escalas: [{ r: 1, p: 60000, l: '0.58 X 1 mt' }]
             },
             {
                 id: 4, categoria: 'Impresión Láser', producto: 'PROPALCOTE 300 GRM', tipo: 'unidades', unidad: 'hojas',
@@ -154,6 +154,15 @@
                     { r: 11, p: 2000, l: '11 a 20 hojas' },
                     { r: 21, p: 1800, l: '21 en adelante' }
                 ]
+            },
+            {
+                id: 7, categoria: 'Impresión para sublimación', producto: 'MUGS PERSONALIZADO BLANCO', tipo: 'unidades', unidad: 'unidades', minimo: 25000,
+                escalas: [
+                    { r: 1, p: 25000, l: '1 a 3' },
+                    { r: 4, p: 20000, l: '4 a 6' },
+                    { r: 7, p: 15000, l: '7 a 19' },
+                    { r: 20, p: 13000, l: '20 en adelante' }
+                ]
             }
         ];
 
@@ -169,10 +178,39 @@
             try { el.setSelectionRange(pos, pos); } catch (e) {}
         }
         function safeIcons() { try { if (window.lucide) lucide.createIcons(); } catch (e) {} }
+        // Cada escala se define por "Desde" + precio. El texto del rango ("4 a 6") se genera solo.
+        function numTxt(n) { return String(Math.round(n * 100) / 100); }
+        function relabel(p) {
+            if (p.tipo === 'dtf' || !Array.isArray(p.escalas)) return;
+            p.escalas.sort((a, b) => a.r - b.r);
+            const area = p.tipo === 'area';
+            const suf = area ? ' mt' : (p.unidad && p.unidad !== 'unidades' ? ' ' + p.unidad : '');
+            p.escalas.forEach((e, i) => {
+                const a = e.r, nx = p.escalas[i + 1] ? p.escalas[i + 1].r : null;
+                if (nx === null) { e.l = area ? `${numTxt(a)} mt en adelante` : `${numTxt(a)} en adelante`; return; }
+                if (Number.isInteger(a) && Number.isInteger(nx)) {
+                    const b = nx - 1;
+                    e.l = b <= a ? `${numTxt(a)}${suf}` : `${numTxt(a)} a ${numTxt(b)}${suf}`;
+                } else e.l = `${numTxt(a)} a menos de ${numTxt(nx)}${suf}`;
+            });
+        }
+        function normalize(p) {
+            if (p.tipo === 'dtf' || !Array.isArray(p.escalas)) return;
+            if (!p.v3) { // datos anteriores: el "Desde" se toma del primer número del texto (ej. "4 a 6" -> 4)
+                p.escalas.forEach(e => {
+                    const m = String(e.l || '').match(/\d+(?:[.,]\d+)?/);
+                    if (m) e.r = parseFloat(m[0].replace(',', '.'));
+                });
+                p.v3 = true;
+            }
+            relabel(p);
+        }
+        products.forEach(normalize);
         const DEFAULTS = JSON.parse(JSON.stringify(products));
 
         // ---------- Mínimas guardadas ----------
-        function applyData(saved) {
+        function applyData(saved) { applyData0(saved); products.forEach(normalize); }
+        function applyData0(saved) {
             if (saved && Array.isArray(saved.products)) {
                 const ok = saved.products.filter(p => p && p.id && Array.isArray(p.escalas) && p.escalas.length);
                 if (!ok.length) return;
@@ -300,11 +338,57 @@
             };
             const m = parseMoney(gv('nuevoMinimo'));
             if (m > 0) p.minimo = m; else if (tipo === 'area') p.minimo = precio;
+            p.v3 = true; relabel(p);
             products.push(p);
             saveMinimos(); closeNew(); renderMinimos(); rerender();
         }
 
-        function scalesHtml(p) {
+        function scalesHtml(p) { return scalesHtmlBase(p) + (p.tipo === 'dtf' ? extrasHtml(p) : ''); }
+        function extrasHtml(p) {
+            const ex = p.extras || [];
+            if (!isAdmin) {
+                return ex.length ? `<div class="space-y-1 mt-1">${ex.map(x => `
+                    <div class="flex justify-between text-[10px] font-bold py-1 border-b border-slate-50 text-slate-500">
+                        <span>${esc(x.n)}</span><span class="text-slate-800">$${fmt(x.p)}</span>
+                    </div>`).join('')}</div>` : '';
+            }
+            const c = 'bg-amber-50 border border-amber-300 rounded-md px-1 py-1 text-[11px] font-bold outline-none min-w-0';
+            return `<div class="mt-3 pt-2 border-t border-slate-200 space-y-1">
+                <div class="text-[8px] uppercase font-bold text-slate-400">Otros items del DTF (precio por metro lineal 58x100cm)</div>
+                ${ex.map((x, i) => `
+                <div class="flex gap-1 items-center">
+                    <input type="text" value="${esc(x.n)}" onchange="editExtra(${p.id},${i},'n',this.value)" placeholder="Nombre" class="${c} flex-1">
+                    <input type="text" inputmode="numeric" value="${fmt(x.p)}" oninput="moneyInput(this)" onchange="editExtra(${p.id},${i},'p',this.value)" placeholder="Precio" class="${c} w-20">
+                    <input type="text" inputmode="numeric" value="${x.m ? fmt(x.m) : ''}" oninput="moneyInput(this)" onchange="editExtra(${p.id},${i},'m',this.value)" placeholder="Mínimo" class="${c} w-16">
+                    <button onclick="delExtra(${p.id},${i})" class="w-5 text-red-500 font-black">✕</button>
+                </div>`).join('')}
+                <button onclick="addExtra(${p.id})" class="text-[10px] font-black text-indigo-600 pt-1">+ Agregar item al DTF</button>
+            </div>`;
+        }
+        function addExtra(id) {
+            if (!isAdmin) return;
+            const p = products.find(x => x.id === id);
+            (p.extras = p.extras || []).push({ n: 'Nuevo item', p: p.basePrecio, m: p.minimo || 0 });
+            saveMinimos(); rerender();
+        }
+        function editExtra(id, i, f, v) {
+            if (!isAdmin) return;
+            const x = products.find(q => q.id === id).extras[i];
+            if (f === 'n') { if (!v.trim()) { rerender(); return; } x.n = v.trim(); rerender(); }
+            else {
+                const n = parseMoney(v);
+                if (f === 'p' && !(n > 0)) { rerender(); return; }
+                x[f] = n;
+                calculate(id);
+            }
+            saveMinimos();
+        }
+        function delExtra(id, i) {
+            if (!isAdmin) return;
+            products.find(q => q.id === id).extras.splice(i, 1);
+            saveMinimos(); rerender();
+        }
+        function scalesHtmlBase(p) {
             if (!isAdmin) {
                 return `<div class="space-y-1">${p.escalas.map(e => `
                     <div class="flex justify-between text-[10px] font-bold py-1 border-b border-slate-50 text-slate-500">
@@ -315,11 +399,11 @@
             const fixed = p.tipo === 'dtf';
             return `<div class="space-y-1">
                 <div class="flex gap-1 text-[8px] uppercase font-bold text-slate-400">
-                    <span class="flex-1">Texto</span><span class="w-12">Desde</span><span class="w-24">Precio</span><span class="w-5"></span>
+                    <span class="flex-1">Rango</span><span class="w-12">Desde</span><span class="w-24">Precio</span><span class="w-5"></span>
                 </div>
                 ${p.escalas.map((e, i) => `
                 <div class="flex gap-1 items-center">
-                    <input type="text" value="${esc(e.l)}" onchange="editEsc(${p.id},${i},'l',this.value)" class="${c} flex-1">
+                    ${fixed ? `<input type="text" value="${esc(e.l)}" onchange="editEsc(${p.id},${i},'l',this.value)" class="${c} flex-1">` : `<span class="flex-1 min-w-0 truncate text-[11px] font-bold text-slate-600">${esc(e.l)}</span>`}
                     <input type="number" step="any" value="${e.r}" ${fixed ? 'disabled' : ''} onchange="editEsc(${p.id},${i},'r',this.value)" class="${c} w-12">
                     <input type="text" inputmode="numeric" value="${fmt(e.p)}" oninput="moneyInput(this)" onchange="editEsc(${p.id},${i},'p',this.value)" class="${c} w-24">
                     ${fixed ? '<span class="w-5"></span>' : `<button onclick="delEsc(${p.id},${i})" class="w-5 text-red-500 font-black">✕</button>`}
@@ -343,6 +427,7 @@
                 if (v === '' || !(n >= 0)) { rerender(); return; }
                 e[f] = n;
                 if (f === 'p' && p.tipo === 'dtf') p.basePrecio = n;
+                if (f === 'r' && p.tipo !== 'dtf') { relabel(p); saveMinimos(); rerender(); return; }
             }
             saveMinimos(); calculate(id);
         }
@@ -350,13 +435,15 @@
             if (!isAdmin) return;
             const p = products.find(x => x.id === id);
             const last = p.escalas[p.escalas.length - 1];
-            p.escalas.push({ r: last.r + 1, p: last.p, l: 'Nueva escala' });
+            p.escalas.push({ r: last.r + 1, p: last.p, l: '' });
+            relabel(p);
             saveMinimos(); rerender();
         }
         function delEsc(id, i) {
             const p = products.find(x => x.id === id);
             if (!isAdmin || p.escalas.length <= 1) return;
             p.escalas.splice(i, 1);
+            relabel(p);
             saveMinimos(); rerender();
         }
 
@@ -459,6 +546,14 @@
                         </div>`;
                 }
 
+                if (p.tipo === 'dtf' && (p.extras || []).length) {
+                    inputHtml = `<div class="col-span-2 space-y-1">
+                        <label class="text-[9px] text-slate-500 uppercase font-bold ml-1">Tipo de DTF</label>
+                        <select id="var-${p.id}" onchange="calculate(${p.id})" class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="-1">${esc(p.producto)}</option>
+                            ${p.extras.map((x, i) => `<option value="${i}">${esc(x.n)}</option>`).join('')}
+                        </select></div>` + inputHtml;
+                }
                 card.innerHTML = `
                     <div class="p-6 pb-2">
                         ${catHtml(p)}
@@ -502,9 +597,15 @@
                 const w = parseFloat(document.getElementById(`width-${id}`).value) || 0;
                 const h = parseFloat(document.getElementById(`height-${id}`).value) || 0;
                 const areaCm2 = w * h;
-                const precioCm2 = item.basePrecio / (item.baseAncho * item.baseAlto);
+                let precio = item.basePrecio, minimo = item.minimo;
+                const sel = document.getElementById(`var-${id}`);
+                if (sel && sel.value !== '-1') {
+                    const x = (item.extras || [])[parseInt(sel.value)];
+                    if (x) { precio = x.p; minimo = x.m; }
+                }
+                const precioCm2 = precio / (item.baseAncho * item.baseAlto);
                 const subtotal = areaCm2 * precioCm2;
-                if (subtotal > 0 && subtotal < item.minimo) { total = item.minimo; isMin = true; }
+                if (subtotal > 0 && minimo > 0 && subtotal < minimo) { total = minimo; isMin = true; }
                 else total = subtotal;
                 summaryText = `${(areaCm2/10000).toFixed(3)} m²`;
             } else if (item.tipo === 'area') {
