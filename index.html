@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
-                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.4</p>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.5</p>
                 </div>
             </div>
 
@@ -263,7 +263,8 @@
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(body)
         });
-        const getRemote = () => callScript(SHEETS_URL + (SHEETS_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+        // Sin opciones extra: 'cache: no-store' agrega cabeceras que Google bloquea. El ?t= ya evita la copia vieja.
+        const getRemote = () => callScript(SHEETS_URL + (SHEETS_URL.includes('?') ? '&' : '?') + 't=' + Date.now());
 
         function queuePush() {
             dirty = true;
