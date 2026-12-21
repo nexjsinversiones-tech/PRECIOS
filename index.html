@@ -22,7 +22,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-extrabold tracking-tighter text-slate-950">MAESTRO<span class="text-indigo-600 italic">PRINT</span></h1>
-                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.3</p>
+                    <p class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Cotizador Maestro v3.4</p>
                 </div>
             </div>
 
@@ -47,10 +47,10 @@
                 <div class="flex items-center gap-2">
                     <button id="newBtn" onclick="openNew()" class="hidden text-[10px] font-black uppercase px-3 py-1 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500">+ Nuevo producto</button>
                     <button id="resetBtn" onclick="resetAll()" class="hidden text-[10px] font-black uppercase px-3 py-1 rounded-lg bg-red-100 text-red-600 hover:bg-red-200">Restablecer precios originales</button>
-                    <span id="syncStatus" class="text-[10px] font-bold text-slate-400"></span>
                     <span id="modeBadge" class="text-[10px] font-black uppercase px-3 py-1 rounded-lg bg-slate-100 text-slate-500">Modo vendedor</span>
                 </div>
             </div>
+            <p id="syncStatus" class="text-xs font-bold text-slate-400 mb-3 min-h-[1rem]"></p>
             <div id="minGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
         </div>
     </section>
@@ -238,33 +238,76 @@
         }
 
         // ---------- Google Sheets ----------
-        let pushTimer;
-        const setStatus = t => { document.getElementById('syncStatus').innerText = t; };
-        const post = body => fetch(SHEETS_URL, {
+        const PEND_KEY = 'maestroprint_pendiente';
+        let pushTimer, lastLoad = null, dirty = false;
+        try { dirty = localStorage.getItem(PEND_KEY) === '1'; } catch (e) {}
+
+        function setStatus(t, kind) {
+            const el = document.getElementById('syncStatus');
+            el.innerText = t;
+            const color = { ok: 'text-emerald-600', err: 'text-red-600', warn: 'text-amber-600' }[kind] || 'text-slate-400';
+            el.className = 'text-xs font-bold mb-3 min-h-[1rem] ' + color;
+        }
+        const hora = () => new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+
+        async function callScript(url, opts) {
+            let res;
+            try { res = await fetch(url, opts); }
+            catch (e) { throw new Error('no hay conexión con Google (revisa internet y la URL del script)'); }
+            const txt = await res.text();
+            try { return JSON.parse(txt); }
+            catch (e) { throw new Error('Google no devolvió datos: falta autorizar el script o publicar la "Nueva versión"'); }
+        }
+        const post = body => callScript(SHEETS_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(body)
-        }).then(r => r.json());
+        });
+        const getRemote = () => callScript(SHEETS_URL + (SHEETS_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
 
         function queuePush() {
+            dirty = true;
+            try { localStorage.setItem(PEND_KEY, '1'); } catch (e) {}
             if (!SHEETS_URL || !isAdmin) return;
-            setStatus('Guardando…');
+            setStatus('Guardando en Google Sheets…');
             clearTimeout(pushTimer);
-            pushTimer = setTimeout(() => {
-                post({ action: 'save', user: adminUser, pass: adminPass, data: buildData() })
-                    .then(r => setStatus(r.ok ? 'Guardado en Google Sheets ✓' : 'Error: ' + r.error))
-                    .catch(() => setStatus('Sin conexión: no se guardó'));
-            }, 700);
+            pushTimer = setTimeout(pushNow, 700);
         }
-        function fetchRemote() {
+        async function pushNow() {
+            const payload = buildData();
+            const sent = JSON.stringify(payload);
+            try {
+                const r = await post({ action: 'save', user: adminUser, pass: adminPass, data: payload });
+                if (!r.ok) throw new Error(r.error || 'Google rechazó el guardado');
+                const back = await getRemote();   // se vuelve a leer para comprobar que quedó guardado
+                if (!back.ok || !back.data || JSON.stringify(back.data) !== sent) throw new Error('Google dijo "guardado", pero al volver a leer los datos no coinciden');
+                if (JSON.stringify(buildData()) === sent) { dirty = false; try { localStorage.removeItem(PEND_KEY); } catch (e) {} }
+                setStatus('✓ Guardado y verificado en Google Sheets · ' + hora(), 'ok');
+            } catch (e) {
+                setStatus('⚠ NO se guardó en Google: ' + e.message, 'err');
+            }
+        }
+        async function fetchRemote(silent) {
             if (!SHEETS_URL) return;
-            fetch(SHEETS_URL).then(r => r.json()).then(r => {
-                if (!r.ok || !r.data) return;
-                applyData(r.data);
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildData())); } catch (e) {}
-                renderMinimos();
-                rerender();
-            }).catch(() => {});
+            if (silent && [...document.querySelectorAll('#productsGrid input')].some(i => i.value)) return; // no borrar lo que el vendedor está cotizando
+            try {
+                const r = await getRemote();
+                if (!r.ok) throw new Error(r.error || 'error de Google');
+                if (dirty) {
+                    lastLoad = ['⚠ Hay cambios en este equipo que NO están guardados en Google. Entra como admin para subirlos.', 'warn'];
+                } else if (!r.data) {
+                    lastLoad = ['⚠ La hoja de Google aún no tiene precios guardados. Entra como admin y guarda un cambio.', 'warn'];
+                } else {
+                    const antes = JSON.stringify(buildData());
+                    applyData(r.data);
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildData())); } catch (e) {}
+                    if (!silent || JSON.stringify(buildData()) !== antes) { renderMinimos(); rerender(); }
+                    lastLoad = ['✓ Precios cargados de Google Sheets · ' + hora(), 'ok'];
+                }
+            } catch (e) {
+                lastLoad = ['⚠ No se pudo leer Google (' + e.message + '). Se muestran los precios guardados en este equipo.', 'warn'];
+            }
+            if (!isAdmin) setStatus(lastLoad[0], lastLoad[1]);
         }
         function resetAll() {
             if (!isAdmin) return;
@@ -493,7 +536,7 @@
                 const r = await post({ action: 'check', user, pass });
                 if (r.ok) { adminUser = user; adminPass = pass; closePin(); setAdmin(true); }
                 else fail(r.error || 'Usuario o contraseña incorrectos');
-            } catch (e) { fail('Sin conexión con Google Sheets'); }
+            } catch (e) { fail(e.message.charAt(0).toUpperCase() + e.message.slice(1)); }
         }
         function setAdmin(on) {
             isAdmin = on;
@@ -501,7 +544,9 @@
             const badge = document.getElementById('modeBadge');
             badge.innerText = on ? 'Modo administrador' : 'Modo vendedor';
             badge.className = 'text-[10px] font-black uppercase px-3 py-1 rounded-lg ' + (on ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500');
-            if (!on) { adminUser = ''; adminPass = ''; setStatus(''); }
+            if (!on) { adminUser = ''; adminPass = ''; lastLoad ? setStatus(lastLoad[0], lastLoad[1]) : setStatus(''); }
+            else if (dirty) queuePush();
+            else setStatus('Los cambios se guardan solos en Google Sheets');
             document.getElementById('resetBtn').classList.toggle('hidden', !on);
             document.getElementById('newBtn').classList.toggle('hidden', !on);
             renderMinimos();
@@ -632,6 +677,7 @@
         renderProducts();
         safeIcons();
         fetchRemote();
+        setInterval(() => { if (!isAdmin) fetchRemote(true); }, 60000);
     </script>
 </body>
 </html>
